@@ -1,23 +1,48 @@
-# Assignment 4: Advanced Image Generation API
+# Assignment 5 — GPT Post-Training with Reinforcement Learning
 
-This project extends the existing FastAPI application with two image
-generators trained on CIFAR-10: an energy-based model (EBM) and a diffusion
-model. It also retains the word embedding, CIFAR-10 classification, and
-MNIST GAN endpoints from previous assignments.
+This project post-trains the word-level GPT from the Practical GPT class activity using REINFORCE. The model samples an eight-word continuation. The reward is 0.5 for starting with `the` and 0.5 for ending with `said`.
 
 ## Run with Docker
 
-From the project directory, build and start the API:
+From the repository root, build and start the API.
 
 ```bash
-docker build -t assignment4-api .
-docker run --rm -p 8001:80 assignment4-api
+docker build -t apan5560-assignment5 .
+docker run --rm -p 8000:80 apan5560-assignment5
 ```
 
-Open http://localhost:8001/docs to try the endpoints.
+The container listens on port 80, which is mapped to port 8000 on the host. The repository includes the trained checkpoint at `models/gpt_rl.pt`. Open [Swagger UI](http://127.0.0.1:8000/docs) to try the API.
 
-The repository includes the trained model weights needed for inference;
-retraining is not required to run the API.
+## Generate a continuation
+
+```bash
+curl -X POST http://127.0.0.1:8000/gpt/generate \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"they entered the room"}'
+```
+
+The following HTTP 200 response was observed in the Docker test.
+
+```json
+{
+  "continuation": "the count said the count the count said",
+  "format_match": true
+}
+```
+
+Responses vary with sampling. `format_match` reports whether the generated continuation satisfies both word constraints.
+
+## Training and evaluation
+
+[Practical_GPT.ipynb](Practical_GPT.ipynb) contains baseline training, RL post-training, checkpoint export, and evaluation. Each evaluation sampled 16 continuations for each of four prompts held out from RL training.
+
+| Model | Full format matches | Mean reward |
+| --- | ---: | ---: |
+| Baseline | 0/64 (0.0%) | 0.062 |
+| After 120 RL steps | 1/64 (1.6%) | 0.289 |
+| After 360 RL steps | 18/64 (28.1%) | 0.586 |
+
+The API uses the 360-step checkpoint. Some continuations repeat phrases, as the reward measures the requested format.
 
 ## Assignment 4 endpoints
 
@@ -33,7 +58,7 @@ sampling to generate low-energy images.
 Example:
 
 ```text
-http://localhost:8001/generate-energy?num_samples=1
+http://127.0.0.1:8000/generate-energy?num_samples=1
 ```
 
 ### Diffusion image generation
@@ -48,7 +73,7 @@ with 100 reverse diffusion steps to generate images.
 Example:
 
 ```text
-http://localhost:8001/generate-diffusion?num_samples=1
+http://127.0.0.1:8000/generate-diffusion?num_samples=1
 ```
 
 Both endpoints return JSON containing `num_samples`, `image_shape`, and
