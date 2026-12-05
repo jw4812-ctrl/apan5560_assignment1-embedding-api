@@ -1,3 +1,4 @@
+from app.gpt_model import generate_rl_text
 from io import BytesIO
 from pathlib import Path
 from app.gan_model import Generator, LATENT_DIM
@@ -192,3 +193,14 @@ def generate_diffusion_images(num_samples: int = 1):
         "image_shape": [3, 32, 32],
         "images": images.tolist(),
     }
+
+class GPTGenerateRequest(BaseModel):
+    prompt: str
+
+
+@app.post("/gpt/generate")
+def generate_gpt(request: GPTGenerateRequest):
+    try:
+        return generate_rl_text(request.prompt)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
